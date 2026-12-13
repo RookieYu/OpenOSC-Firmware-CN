@@ -77,6 +77,16 @@ bool Engine::systemCommand(const Command &c) {
         if (!offered) { error(-222); return true; }
         value = uint32_t(number);
         if (const int e = backend_.setIdle(s)) error(int16_t(e));
+    } else if (match("SYSTem:DISPlay:HOST")) {
+        // OpenScopeCN addition: a host (Android companion) blanks/returns the instrument display.
+        // ON: the firmware snapshots the current brightness into RAM and blacks out the backlight
+        // (settings are never touched). OFF: restores it. Detection of a physical cable pull is
+        // handled in the controller's main loop, so the host never needs to send OFF on disconnect;
+        // OFF is only offered for an explicit, graceful release.
+        if (c.query) { reply("%u", backend_.hostDisplay() ? 1 : 0); return true; }
+        bool blank;
+        if (!boolean(c, blank)) return true;
+        if (!backend_.hostDisplay(blank)) error(-221);
     } else if (match("MMEMory:CATalog")) { // "FOLDER"[,start]: total,count then count of "name",bytes.
         const char *p = c.argument;
         char folder[64], list[ReplyBytes - 32];

@@ -1,3 +1,46 @@
+# OpenOSC（中文定制版 · 上位机连接自动熄屏）
+
+> 本仓库是 [bve/OpenOSC](https://github.com/bve/OpenOSC) 固件的定制分支，配套中文安卓上位机
+> [OpenScopeAndroid_CN](https://github.com/RookieYu/OpenScopeAndroid_CN) 使用。**原始固件由 bve 原创并维护，
+> 采用 GPL-3.0 许可证；在此向原作者致以诚挚谢意。** 本分支仅新增一项功能，其余全部沿用原作者代码。
+
+## 本分支新增的功能：连接上位机自动熄屏，断开自动恢复
+
+面向"上位机接管屏幕"的场景：安卓 App 通过 USB 连接仪表后，仪表**自己**读取当前背光亮度并保存到
+运行内存（不写入设置、不写入 flash），随后熄灭屏幕；当数据线断开时，仪表**自己**用保存的亮度恢复
+显示。上位机（App）全程只发送一条熄屏命令，不读取、不保存、也不负责恢复亮度——因此物理拔线这种
+"来不及发命令"的情况也能可靠恢复，且断电重启绝不会留下黑屏。
+
+### 我们修改的部分（相对 bve/OpenOSC 上游）
+
+| 文件 | 改动 |
+| --- | --- |
+| `include/openosc/application/controller.hpp` | 新增 `setHostDisplay()` / `hostDisplay()` / `serviceHostDisplay()` 接口，以及 `hostDisplayOff_`、`savedBrightness_`、`hostLinkWasUp_` 运行期状态 |
+| `src/application/power_policy.cpp` | `applyBrightness()` 增加上位机熄屏最高优先级；实现熄屏保存与断开恢复；新增 USB 连接下降沿检测 |
+| `src/application/controller.cpp` | 主循环 `usb.poll()` 之后调用 `serviceHostDisplay()` |
+| `include/openosc/scpi/backend.hpp` | SCPI 后端新增 `hostDisplay()` 虚函数（默认不支持，兼容其它实现） |
+| `include/openosc/application/scpi_backend.hpp` | `InstrumentBackend` 覆写 `hostDisplay()` |
+| `src/application/remote/backend.cpp` | `InstrumentBackend::hostDisplay()` 转发到控制器 |
+| `src/scpi/system.cpp` | 新增 SCPI 命令 `SYST:DISP:HOST`（写 `ON`/`OFF`，查询 `SYST:DISP:HOST?`） |
+
+### 新增 SCPI 命令
+
+- `SYST:DISP:HOST ON` —— App 连接后发送。固件保存当前工作亮度到 RAM、熄屏；不写任何设置。
+- `SYST:DISP:HOST OFF` —— 可选，显式恢复（正常拔线由固件自动完成，App 无需发送）。
+- `SYST:DISP:HOST?` —— 查询当前是否处于上位机熄屏（返回 `1`/`0`）。
+
+实现严格沿用固件原有的 `applyBrightness()` / `dimmed_` / `IdlePolicy::wakeTakesKey()` 逻辑：熄屏时
+直接驱动背光硬件为 0，不污染 `prefs_`；空闲、测量唤醒、设置变更等路径在熄屏期间一律不点亮屏幕。
+
+### 版本与刷机
+
+基于上游 `VERSION`（见该文件）构建，分支版本号见 Releases。请按 [上游 wiki 的刷机说明](https://github.com/bve/OpenOSC/wiki)
+操作；本分支生成的 `.OSC` / `.ZTK` 文件与上游格式完全一致。
+
+---
+
+以下是 **bve/OpenOSC 原始 README**：
+
 # OpenOSC
 
 [![Total release downloads](https://github.com/bve/OpenOSC/raw/refs/tags/download-badges/downloads-total.svg)](https://github.com/bve/OpenOSC/releases)

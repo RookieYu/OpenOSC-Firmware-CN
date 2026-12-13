@@ -6,10 +6,46 @@
 namespace openosc {
 // The one place the backlight follows the settings: the working brightness, or while idle the
 // chosen idle level (never brighter than it). A confirmed power hold blanks it through shutdown.
+// A host blank request takes priority: while it is active the backlight stays off no matter what
+// the idle/measurement/settings paths ask for, so the screen cannot wake while the host is connected.
 void ApplicationController::applyBrightness() {
     if (!uiReady_) return;
+    if (hostDisplayOff_) { PowerControl::brightness(0); return; }
     const unsigned level = dimmed_ ? prefs_.idle.dimmedBrightness(prefs_.brightness) : prefs_.brightness;
     PowerControl::brightness(shutdownBacklightOff_ ? 0 : level);
+}
+// ---- Host-controlled display blanking (OpenScopeCN addition) ----
+// SYST:DISP:HOST is the only command the host sends. The firmware owns the whole lifecycle:
+// on attach it snapshots the user's working brightness into RAM; blanking drives the backlight
+// straight to 0 without ever writing prefs_; on detach it writes the saved value back. Nothing is
+// persisted, so a physical cable pull or a reboot can never leave the panel dark.
+bool ApplicationController::setHostDisplay(bool blank, uint32_t now) {
+    if (!uiReady_) return false;
+    if (!blank) {
+        // An explicit release restores the value the user had before the takeover.
+        if (!hostDisplayOff_) return true;
+        hostDisplayOff_ = false;
+        applyBrightness();
+        return true;
+    }
+    if (!hostDisplayOff_) savedBrightness_ = prefs_.brightness; // Capture once, on takeover.
+    hostDisplayOff_ = true;
+    idle_.activity(now);    // Keep the idle dim/power-off timers from fighting the blank.
+    PowerControl::brightness(0);
+    return true;
+}
+// Called once per main-loop pass, after usb.poll(): remembers the user's brightness on attach and
+// restores it on the detach edge. Works for a physical cable pull, where no SCPI command can arrive.
+void ApplicationController::serviceHostDisplay(uint32_t now) {
+    if (!usb_) return;
+    const bool up = usb_->connected();
+    if (up && !hostLinkWasUp_) {
+        if (uiReady_) savedBrightness_ = prefs_.brightness; // Read current setting on connect.
+    } else if (!up && hostLinkWasUp_ && hostDisplayOff_) {
+        hostDisplayOff_ = false;                            // Link gone: restore automatically.
+        if (uiReady_) applyBrightness();
+    }
+    hostLinkWasUp_ = up;
 }
 // The DMM's settled reading (Session::live: no resistance settling packet) is usable while fresh,
 // confirmed (no selection under way) and not held (the manual HOLD, the meter's own, a hold mode's

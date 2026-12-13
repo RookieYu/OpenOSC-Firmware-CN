@@ -13,7 +13,6 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'bve/OpenOSC'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -68,3 +67,16 @@ jobs:
           path: ${{ steps.packages.outputs.directory }}
           if-no-files-found: error
           retention-days: 14
+
+      # OpenScopeCN fork: publish the ready-to-flash images to a Release for direct download.
+      - name: Publish firmware Release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DIRECTORY: ${{ steps.packages.outputs.directory }}
+        run: |
+          cd "$DIRECTORY/assets"
+          gh release create dev-build --prerelease --title "OpenOSC 中文定制固件（自动熄屏）" \
+            --notes "基于 bve/OpenOSC，新增：连接上位机自动保存背光并熄屏，断开自动恢复。致谢原作者 bve（GPL-3.0）。按上游 wiki 刷机。" \
+            --clobber ./*.OSC ./*.ZTK ./*.bin 2>/dev/null || \
+          gh release upload dev-build --clobber ./*.OSC ./*.ZTK ./*.bin

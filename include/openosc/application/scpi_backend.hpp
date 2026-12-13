@@ -74,6 +74,8 @@ public:
     bool interleave(bool on) override;
     bool remote() const override;
     bool remote(bool) override;
+    bool hostDisplay() const override;
+    bool hostDisplay(bool blank) override;
     bool performance(PerformanceSnapshot &) const override;
     bool wirelessStatus(char *out, size_t size) const override;
     companion::SignalLevels wirelessSignals() const override;

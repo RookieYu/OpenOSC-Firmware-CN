@@ -229,6 +229,12 @@ bool InstrumentBackend::generatorStartup(bool restore) {
 }
 bool InstrumentBackend::remote() const { return application_.remote_; }
 bool InstrumentBackend::remote(bool value) { return application_.setRemote(value); }
+// Host-controlled display blanking (OpenScopeCN): the backend forwards to the controller, which
+// owns capturing/restoring the brightness in RAM. The host only ever sends SYST:DISP:HOST.
+bool InstrumentBackend::hostDisplay() const { return application_.hostDisplay(); }
+bool InstrumentBackend::hostDisplay(bool blank) {
+    return application_.setHostDisplay(blank, Board::milliseconds());
+}
 // SYST:REC and SYST:REC:INST: the controller leaves for Recovery in 250 ms (serviceRecovery), with the
 // name of the image Recovery installs ("": its menu).
 bool InstrumentBackend::leaveForRecovery(const char *install) {

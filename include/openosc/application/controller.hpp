@@ -82,6 +82,13 @@ private:
     bool setRemote(bool enabled, const char *left = nullptr); // left: the notice when Remote ends cleanly.
     ModeChange selectMode(MeasurementMode next, uint32_t now); // MODE key and SYST:MODE.
     bool setParallel(bool enabled, uint32_t now);
+    // Host-controlled display blanking (OpenScopeCN addition, based on the firmware's own
+    // applyBrightness/dimmed_ logic). The host asks the instrument to blank its display; the
+    // firmware captures the working brightness in RAM (never into settings) and restores it
+    // when the host link drops. The host only sends the one command - it never stores the level.
+    bool setHostDisplay(bool blank, uint32_t now);
+    bool hostDisplay() const { return hostDisplayOff_; }
+    void serviceHostDisplay(uint32_t now);
     InstrumentUsb *usb_ = nullptr;
     // remote_: USB Remote control (keys locked except MENU/REL hold exits, no idle power-off);
     // the display keeps running. uiReady_: the LVGL UI exists — every view update, render and
@@ -233,6 +240,12 @@ private:
     McuTemperature &mcuTemperature_;
     power::LowBatteryPolicy lowBattery_;
     bool dimmed_=false;
+    // Host-display blanking (OpenScopeCN): savedBrightness_ is a RAM copy of the brightness the
+    // user had when the host took over; blanking writes 0 straight to the backlight hardware and
+    // never touches prefs_, so disconnecting - including a physical cable pull - restores it.
+    bool hostDisplayOff_ = false;
+    unsigned savedBrightness_ = 0;
+    bool hostLinkWasUp_ = false; // Last polled USB-connected state, for the detach edge.
     bool shutdownBacklightOff_ = false; // A confirmed REL/Power hold, until a shutdown warning needs the display.
     using Shutdown = ShutdownAction;
     // The running shutdown (docs/POWER.md). shutdown_ mirrors shutdownSequence_.action() for the

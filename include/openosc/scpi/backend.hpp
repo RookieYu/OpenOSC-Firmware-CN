@@ -149,6 +149,10 @@ public:
     virtual bool generatorStartup(bool restore) = 0;
     virtual bool remote() const = 0;
     virtual bool remote(bool enabled) = 0;
+    // Host-controlled display blanking (OpenScopeCN): SYST:DISP:HOST. The backend owns capturing
+    // and restoring the brightness; the host only sends the command. Default: unsupported.
+    virtual bool hostDisplay() const { return false; }
+    virtual bool hostDisplay(bool blank) { return false; }
     virtual bool performance(PerformanceSnapshot &) const { return false; }
     virtual bool wirelessStatus(char *, size_t) const { return false; }
     virtual companion::SignalLevels wirelessSignals() const { return {}; }

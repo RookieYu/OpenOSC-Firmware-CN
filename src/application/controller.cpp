@@ -162,6 +162,7 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
         serviceShutdown(now);
         serviceBootGuard(now);
         usb.poll(now);
+        serviceHostDisplay(now); // Host display blanking: snapshot on attach, restore on detach edge.
 #if defined(__arm__)
         serviceCompanion(Board::milliseconds(), serialEngine);
 #endif
