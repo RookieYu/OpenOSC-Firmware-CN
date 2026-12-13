@@ -76,7 +76,19 @@ jobs:
           DIRECTORY: ${{ steps.packages.outputs.directory }}
         run: |
           cd "$DIRECTORY/assets"
-          gh release create dev-build --prerelease --title "OpenOSC 中文定制固件（自动熄屏）" \
-            --notes "基于 bve/OpenOSC，新增：连接上位机自动保存背光并熄屏，断开自动恢复。致谢原作者 bve（GPL-3.0）。按上游 wiki 刷机。" \
-            --clobber ./*.OSC ./*.ZTK ./*.bin 2>/dev/null || \
-          gh release upload dev-build --clobber ./*.OSC ./*.ZTK ./*.bin
+          # build_firmware.py produces .OSC, .ZTK and a localized ZIP; there is no .bin here.
+          # Collect only files that actually exist, so a non-matching glob cannot fail the step.
+          assets=()
+          for pattern in '*.OSC' '*.ZTK' 'OpenOSC-Localized-Firmware-*.zip'; do
+            for f in $pattern; do
+              [ -f "$f" ] && assets+=("$f")
+            done
+          done
+          echo "Publishing: ${assets[*]}"
+          if gh release view dev-build >/dev/null 2>&1; then
+            gh release upload dev-build --clobber "${assets[@]}"
+          else
+            gh release create dev-build --prerelease --title "OpenOSC 中文定制固件（自动熄屏）" \
+              --notes "基于 bve/OpenOSC，新增：连接上位机自动保存背光并熄屏，断开自动恢复。致谢原作者 bve（GPL-3.0）。按上游 wiki 刷机。" \
+              "${assets[@]}"
+          fi
